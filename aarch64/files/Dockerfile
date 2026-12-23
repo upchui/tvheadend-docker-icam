@@ -2,10 +2,11 @@
 
 ############## picons stage ##############
 # built by https://github.com/linuxserver/picons-builder
-FROM ghcr.io/linuxserver/picons-builder:2025-07-23 as piconsstage
+# only published for amd64, just the picons archive is copied from it
+FROM --platform=linux/amd64 ghcr.io/linuxserver/picons-builder AS piconsstage
 
 
-FROM ghcr.io/linuxserver/baseimage-alpine:arm64v8-3.21 as buildstage
+FROM ghcr.io/linuxserver/baseimage-alpine:arm64v8-3.22 AS buildstage
 ############## build stage ##############
 
 # package versions
@@ -137,7 +138,7 @@ RUN \
     --python=python3 \
     --sysconfdir=/config && \
  echo "**** compile tvheadend ****" && \
- make -j 2 && \
+ make -j "$(nproc)" && \
  make DESTDIR=/tmp/tvheadend-build install
 
 RUN \
@@ -181,7 +182,7 @@ RUN \
 
 
 ############## runtime stage ##############
-FROM ghcr.io/linuxserver/baseimage-alpine:arm64v8-3.21
+FROM ghcr.io/linuxserver/baseimage-alpine:arm64v8-3.22
 
 # set version label
 ARG BUILD_DATE
@@ -219,6 +220,7 @@ RUN \
     perl \
     perl-datetime-format-strptime \
     perl-json \
+    perl-json-xs \
     py3-requests \
     python3 \
     uriparser \

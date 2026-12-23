@@ -16,9 +16,9 @@
 
 *This image was built on the basis of [linuxserver/docker-tvheadend](https://github.com/linuxserver/docker-tvheadend) and is always kept and updated to the same version.*
 
-**The container images are automatically built through a Jenkins pipeline as soon as a commit is checked into the [TVHeadend git repository](https://github.com/tvheadend/tvheadend) or [Linuxserver docker-TVHeadend git repository](https://github.com/linuxserver/docker-tvheadend)**
+**The container images are automatically built with [GitHub Actions](https://github.com/upchui/tvheadend-docker-icam/actions) when a commit is checked into the [TVHeadend git repository](https://github.com/tvheadend/tvheadend) or [Linuxserver docker-TVHeadend git repository](https://github.com/linuxserver/docker-tvheadend)**
 
-If you want to build the image yourself, everything you need can be found [here](https://github.com/upchui/tvheadend-docker-icam).
+If you want to build the image yourself, everything you need can be found [here](https://github.com/upchui/tvheadend-docker-icam). Run `x64/build.sh` or `aarch64/build.sh`.
 
 ## ICAM
 ### What is ICAM?
@@ -32,7 +32,6 @@ ICAM stands for "Integrated Conditional Access Module". It is a security module 
 - **libdvbcsa** is built with ICAM support, so TVHeadend can descramble ICAM channels.
 - **TVHeadend** gets a patch on top of the official code:
   - ICAM is detected from every VideoGuard ECM, and each control word is used with the ICAM mode of the ECM it belongs to.
-  - Keys that OSCam sends with `extended_cw_api` (CSA-ALT) are accepted instead of being rejected with `Invalid algo 3`.
   - The log shows when ICAM is enabled for a channel.
 
 ### Check that ICAM is working
@@ -56,7 +55,6 @@ If the log shows `ICAM key requested but libdvbcsa lacks dvbcsa_bs_key_set_ecm()
 
 ```yaml
 ---
-version: "2.1"
 services:
   tvheadend:
     image: thealhu/tvheadend:latest #or thealhu/tvheadend:aarch64-latest depending on the architecture of your CPU
@@ -229,7 +227,7 @@ In this instance `PUID=1000` and `PGID=1000`, to find yours use `id user` as bel
 
 ## AUTOMATICALLY NEW IMAGES
 
-**Container images will now be automatically built through Jenkins pipeline as soon as a commit is checked in on the [TVHeadend git repository](https://github.com/tvheadend/tvheadend) or [Linuxserver docker-TVHeadend git repository](https://github.com/linuxserver/docker-tvheadend).**
+**Container images are automatically built with [GitHub Actions](https://github.com/upchui/tvheadend-docker-icam/actions), which check every hour for new commits in the [TVHeadend git repository](https://github.com/tvheadend/tvheadend) or [Linuxserver docker-TVHeadend git repository](https://github.com/linuxserver/docker-tvheadend).**
 
 
 

@@ -5,42 +5,14 @@ tvheadend ICAM (VideoGuard CSA-ALT) improvements on top of tvheadend master
 - descrambler: bind the ICAM mode to each received CW (key_ecm[]) and apply
   it when the key is flushed to the decoder, not the mode of the latest ECM
 - descrambler: log once per service when ICAM gets enabled/disabled
-- capmt: accept OSCam CA_SET_DESCR_MODE algo 3 (CW_ALGO_CSA_ALT, sent with
-  extended_cw_api) as CSA instead of rejecting it as "Invalid algo"
 - tvhcsa: warn once if an ICAM key is set but libdvbcsa has no
   dvbcsa_bs_key_set_ecm()
 
-diff --git a/src/descrambler/capmt.c b/src/descrambler/capmt.c
-index 73e8a0a5298da96a260d5ff8c4d38acfa381370b..b586d617f1ec2becdd44d607a7c2d0a938caddee 100644
---- a/src/descrambler/capmt.c
-+++ b/src/descrambler/capmt.c
-@@ -139,6 +139,7 @@ typedef struct ca_info {
-     CA_ALGO_DVBCSA,
-     CA_ALGO_DES,
-     CA_ALGO_AES,
-+    CA_ALGO_DVBCSA_ALT, /* OSCam CW_ALGO_CSA_ALT (ICAM) */
-   } algo;
-   enum {
-     CA_MODE_ECB,
-@@ -1226,6 +1227,7 @@ capmt_send_key(capmt_t *capmt)
-   cai = &capmt->capmt_adapters[adapter].ca_info[index];
-   switch (cai->algo) {
-   case CA_ALGO_DVBCSA:
-+  case CA_ALGO_DVBCSA_ALT: /* ICAM mode is detected from the ECM */
-     type = DESCRAMBLER_CSA_CBC;
-     break;
-   case CA_ALGO_DES:
-@@ -1511,7 +1513,7 @@ capmt_analyze_cmd(capmt_t *capmt, uint32_t cmd, int adapter, sbuf_t *sb, int off
-       tvherror(LS_CAPMT, "%s: Invalid adapter %d or index %d", capmt_name(capmt), adapter, index);
-       return;
-     }
--    if (algo < 0 || algo > 2) {
-+    if (algo < 0 || algo > CA_ALGO_DVBCSA_ALT) {
-       tvherror(LS_CAPMT, "%s: Invalid algo %d", capmt_name(capmt), algo);
-       return;
-     }
+OSCam CA_SET_DESCR_MODE algo 3 (CSA-ALT) is accepted by tvheadend itself
+since f1f62af0, capmt.c needs no patch anymore.
+
 diff --git a/src/descrambler/descrambler.c b/src/descrambler/descrambler.c
-index 205a1540c2821cc53b197081b85e49ac0aa8dec6..19b34d23d5248c746cc95ba1bdf84fb0f9aee96a 100644
+index 50e4f879c063e3611cfb45f68f0941b32255c094..84ea19231fb6d4e72d62dcdf7cf8f21946f14069 100644
 --- a/src/descrambler/descrambler.c
 +++ b/src/descrambler/descrambler.c
 @@ -393,6 +393,38 @@ descrambler_quick_ecm ( mpegts_service_t *t, int pid )
@@ -169,7 +141,7 @@ index ac5ff312c962c92d716b1a4a062ccd390f4cd533..d17e2ae6d3002bcd188e6ab338606ddb
    uint32_t dr_skip:1;
    uint32_t dr_quick_ecm:1;
 diff --git a/src/descrambler/tvhcsa.c b/src/descrambler/tvhcsa.c
-index 2c75f89693635de0f3695e8b94a7e41a707e464f..6a6de124401ef1ae20f46d5d20a9f26f57647b46 100644
+index 526f0056ce8848b3aafe25735a7736c2a8871045..906eeb83a536384b01db55fa98b18120173e6719 100644
 --- a/src/descrambler/tvhcsa.c
 +++ b/src/descrambler/tvhcsa.c
 @@ -34,6 +34,7 @@

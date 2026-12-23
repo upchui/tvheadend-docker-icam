@@ -1,0 +1,99 @@
+name: Build and push images
+
+# Builds new images when tvheadend, linuxserver/docker-tvheadend or the files in
+# x64/ and aarch64/ changed since the published images were built.
+# Needs the repository secret DOCKERHUB_TOKEN (Docker Hub access token, read & write).
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if nothing changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-and-push
+
+env:
+  IMAGE: thealhu/tvheadend
+  DOCKERHUB_USERNAME: thealhu
+
+jobs:
+  check:
+    name: Check for changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      builds: ${{ steps.check.outputs.builds }}
+      version: ${{ steps.check.outputs.version }}
+      tvheadend: ${{ steps.check.outputs.tvheadend }}
+      lsio: ${{ steps.check.outputs.lsio }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: check
+        env:
+          FORCE: ${{ inputs.force || false }}
+        run: .github/scripts/check.sh
+
+  build:
+    name: Build ${{ matrix.dir }}
+    needs: check
+    if: needs.check.outputs.builds != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.check.outputs.builds) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      PREFIX: ${{ matrix.prefix }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::The repository secret DOCKERHUB_TOKEN is missing"
+            exit 1
+          fi
+          echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+
+      - name: Build
+        env:
+          DIR: ${{ matrix.dir }}
+          SOURCES: ${{ matrix.sources }}
+          TVHEADEND_COMMIT: ${{ needs.check.outputs.tvheadend }}
+          LSIO_COMMIT: ${{ needs.check.outputs.lsio }}
+        run: IMAGE=tvheadend-test "$DIR/build.sh"
+
+      - name: Test
+        run: |
+          docker run -d --name test -e heartbeat_alive=false -p 9981:9981 tvheadend-test
+          for _ in $(seq 60); do
+            if curl -s -o /dev/null http://localhost:9981/; then ok=1; break; fi
+            sleep 2
+          done
+          docker logs test
+          [ -n "${ok:-}" ] || { echo "::error::TVHeadend does not answer on port 9981"; exit 1; }
+          docker exec test grep -q dvbcsa_bs_key_set_ecm /usr/lib/libdvbcsa.so.1 ||
+            { echo "::error::libdvbcsa has no ICAM support"; exit 1; }
+
+      - name: Push
+        run: |
+          for tag in "$PREFIX$VERSION" "${PREFIX}latest"; do
+            docker tag tvheadend-test "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
+          echo "Pushed \`$IMAGE:$PREFIX$VERSION\` and \`$IMAGE:${PREFIX}latest\`" >> "$GITHUB_STEP_SUMMARY"
